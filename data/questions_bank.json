@@ -492,5 +492,143 @@
       "en": "How does async/await (event loop) work?",
       "uk": "async/await (подійний цикл)"
     }
+  ],
+  "Databases": [
+    {
+      "en": "What is a database?",
+      "uk": "Що таке база даних?"
+    },
+    {
+      "en": "SQL vs NoSQL",
+      "uk": "SQL vs NoSQL"
+    },
+    {
+      "en": "Relational database model",
+      "uk": "Реляційна модель бази даних"
+    },
+    {
+      "en": "ACID",
+      "uk": "ACID"
+    },
+    {
+      "en": "What is a transaction?",
+      "uk": "Що таке транзакція?"
+    },
+    {
+      "en": "What are transaction isolation levels?",
+      "uk": "Які є рівні ізоляції транзакцій?"
+    },
+    {
+      "en": "What are the categories of SQL commands?",
+      "uk": "Які є категорії SQL команд?"
+    },
+    {
+      "en": "What is the difference between char and varchar?",
+      "uk": "Яка різниця між char та varchar?"
+    },
+    {
+      "en": "What is a Primary Key?",
+      "uk": "Що таке Primary Key?"
+    },
+    {
+      "en": "What is a Foreign Key?",
+      "uk": "Що таке Foreign Key?"
+    },
+    {
+      "en": "What is a JOIN?",
+      "uk": "Що таке JOIN?"
+    },
+    {
+      "en": "What are indexes?",
+      "uk": "Що таке індекси?"
+    },
+    {
+      "en": "What is the difference between WHERE and HAVING?",
+      "uk": "В чому різниця між WHERE та HAVING?"
+    },
+    {
+      "en": "What is a subquery?",
+      "uk": "Що таке subquery?"
+    },
+    {
+      "en": "What is a procedure?",
+      "uk": "Що таке процедура?"
+    },
+    {
+      "en": "What is the difference between UNION and UNION ALL?",
+      "uk": "В чому різниця між UNION та UNION ALL?"
+    },
+    {
+      "en": "What is normalization?",
+      "uk": "Що таке нормалізація?"
+    },
+    {
+      "en": "What is denormalization?",
+      "uk": "Що таке денормалізація?"
+    },
+    {
+      "en": "What is the difference between clustered and non-clustered indexes?",
+      "uk": "В чому різниця між кластерними та некластерними індексами?"
+    },
+    {
+      "en": "What is the difference between DELETE and TRUNCATE?",
+      "uk": "В чому різниця між DELETE та TRUNCATE?"
+    },
+    {
+      "en": "What is a View?",
+      "uk": "Що таке View?"
+    },
+    {
+      "en": "What is the difference between a View and a table?",
+      "uk": "В чому різниця між View та таблицею?"
+    },
+    {
+      "en": "What is a self-join?",
+      "uk": "Що таке self-join?"
+    },
+    {
+      "en": "What is GROUP BY used for?",
+      "uk": "Для чого потрібен GROUP BY?"
+    },
+    {
+      "en": "What is the difference between GROUP BY and ORDER BY?",
+      "uk": "В чому різниця між GROUP BY та ORDER BY?"
+    },
+    {
+      "en": "What is a trigger?",
+      "uk": "Що таке trigger?"
+    },
+    {
+      "en": "What is a constraint?",
+      "uk": "Що таке constraint?"
+    },
+    {
+      "en": "What is the difference between unique key and Primary key?",
+      "uk": "В чому різниця між unique key та Primary key?"
+    },
+    {
+      "en": "What is the difference between INNER JOIN and outer join?",
+      "uk": "В чому різниця між INNER JOIN та outer join?"
+    },
+    {
+      "en": "What is the difference between correlated and non-correlated subqueries?",
+      "uk": "В чому різниця між correlated та non-correlated subqueries?"
+    },
+    {
+      "en": "What is the purpose of COMMIT and ROLLBACK commands?",
+      "uk": "Яка ціль команд COMMIT та ROLLBACK?"
+    },
+    {
+      "en": "What is SQL-injection?",
+      "uk": "Що таке SQL-injection?"
+    },
+    {
+      "en": "What is the difference between a database and a schema?",
+      "uk": "В чому різниця між базою даних та схемою?"
+    },
+    {
+      "en": "What is CASE used for?",
+      "uk": "Для чого використовується CASE?"
+    }
   ]
 }
