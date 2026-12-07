@@ -34,6 +34,7 @@ TOPIC_COLORS = {
     "Python": "#ffffff",
     "OOP": "#aaaaaa",
     "Computer Science": "#888888",
+    "Databases": "#cccccc",
 }
 
 # ── Page config ───────────────────────────────────────────────────────────────
