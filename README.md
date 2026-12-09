@@ -61,7 +61,7 @@ streamlit run app.py
 1. Select a **topic** from the dropdown
 2. Click **"Start / Continue"** — resumes from where you left off, even after restart
 3. Each question is shown in **Ukrainian** (large, bold) and English (smaller, italic)
-4. Type your answer (Ukrainian or English)
+4. Type your answer in Ukrainian or English, or use the microphone in the lower-right corner of the answer field. The waveform and timer appear while recording. Use the trash icon to discard a recording and try again. Click **«Розшифрувати запис»** to send the recording to Gemini, then review and edit the resulting text in the answer field.
 5. Click **"Evaluate answer"** to receive AI feedback:
    - Score (1–10)
    - Verdict summary
@@ -77,8 +77,10 @@ streamlit run app.py
 The app tries models in this order and automatically falls back if one is unavailable or over quota:
 
 ```
-gemini-2.5-flash → gemini-2.0-flash → gemini-2.0-flash-lite → gemma-3-12b-it → gemma-3-4b-it
+gemini-4-hydrogen → gemini-3.8-flash → gemma-4-31b-it → gemma-4-12b
 ```
+
+Voice transcription uses the first two models.
 
 ## User Sessions & Persistence
 
