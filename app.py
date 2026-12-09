@@ -4,7 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from services.gemini_client import evaluate_answer
+from services.gemini_client import evaluate_answer, transcribe_answer
 from services.question_bank import advance_question, get_current_question, \
     previous_question
 from services.session_manager import (
@@ -315,6 +315,81 @@ div[data-testid="stTextArea"] div[data-baseweb="textarea"]:focus-within {
 div[data-testid="stTextArea"] textarea::placeholder {
   color: #666666 !important;
   -webkit-text-fill-color: #666666 !important;
+}
+
+/* Voice controls in the bottom-right corner of the answer field. */
+.st-key-answer_composer {
+  position: relative;
+}
+.st-key-answer_composer textarea {
+  padding-bottom: 3.75rem;
+  anchor-name: --answer-textarea;
+}
+.st-key-answer_recorder {
+  position: absolute !important;
+  right: 0.75rem;
+  bottom: 1.5rem;
+  right: calc(anchor(--answer-textarea right, 0px) + 0.75rem);
+  bottom: calc(anchor(--answer-textarea bottom, 0.75rem) + 0.75rem);
+  width: min(23rem, calc(100% - 1.5rem)) !important;
+  z-index: 1;
+  pointer-events: none;
+}
+.st-key-answer_recorder [data-testid="stAudioInput"] > div:last-child {
+  flex-direction: row-reverse;
+  margin: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  pointer-events: auto;
+}
+.st-key-answer_recorder [data-testid="stAudioInput"] > div:last-child:has(button[aria-label="Record"]:enabled):not(:has(button[aria-label="Play"], button[aria-label="Pause"])) {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: auto;
+  padding: 0;
+  justify-content: center;
+}
+.st-key-answer_recorder [data-testid="stAudioInput"] > div:last-child:has(button[aria-label="Record"]:enabled):not(:has(button[aria-label="Play"], button[aria-label="Pause"])) > :not(:has(button[aria-label="Record"])) {
+  display: none;
+}
+.st-key-answer_recorder [data-testid="stAudioInput"] > div:last-child:has(button[aria-label="Record"]:enabled):not(:has(button[aria-label="Play"], button[aria-label="Pause"])) > div:has(button[aria-label="Record"]) {
+  margin: 0;
+  padding: 0;
+}
+.st-key-answer_recorder button[aria-label="Record"] svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.st-key-answer_recorder [data-testid="stElementToolbar"]:has(button) {
+  position: static;
+  order: 1;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  padding: 0;
+  margin-left: 0.25rem;
+}
+.st-key-answer_recorder [data-testid="stElementToolbarButtonContainer"] {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.st-key-answer_recorder [data-testid="stAudioInput"]:has(button[aria-label="Stop recording"]) > div:last-child {
+  border-color: #f87171;
+}
+.st-key-answer_recorder button[aria-label="Stop recording"],
+.st-key-answer_recorder [data-testid="stAudioInput"]:has(button[aria-label="Stop recording"]) [data-testid="stAudioInputWaveformTimeCode"] {
+  color: #f87171;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .st-key-answer_recorder button[aria-label="Stop recording"] {
+    animation: recording-pulse 1.5s ease-out infinite;
+    border-radius: 50%;
+  }
+}
+@keyframes recording-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.55); }
+  75%, 100% { box-shadow: 0 0 0 0.3rem rgba(248, 113, 113, 0); }
 }
 
 /* Question card */
@@ -1181,7 +1256,31 @@ if st.session_state.question:
     """, unsafe_allow_html=True)
 
     answer_widget_key = f"answer_{st.session_state.answer_key}"
-    st.text_area(
+    with st.container(key="answer_composer"):
+        answer_field = st.empty()
+        with st.container(key="answer_recorder"):
+            recording = st.audio_input(
+                "Записати голосову відповідь",
+                key=f"audio_{answer_widget_key}",
+                label_visibility="collapsed",
+            )
+
+    if recording is not None and st.button(
+        "Розшифрувати запис",
+        icon=":material/transcribe:",
+        help="Gemini розшифрує запис і замінить текст у полі відповіді.",
+    ):
+        with st.spinner("Розшифровуємо запис…"):
+            try:
+                st.session_state[answer_widget_key] = transcribe_answer(
+                    recording.getvalue(),
+                )
+            except ValueError as e:
+                st.warning(str(e))
+            except Exception:
+                st.error("Не вдалося розшифрувати запис. Спробуйте ще раз.")
+
+    answer_field.text_area(
         "Ваша відповідь (українською або англійською)",
         height=200,
         placeholder="Напишіть свою відповідь тут…",
