@@ -29,10 +29,10 @@ _MODELS = (*_AUDIO_MODELS, "gemma-4-31b-it", "gemma-4-12b")
 
 
 def _generate(
-    contents: str | list[types.Part],
-    temperature: float = 1.0,
-    *,
-    models: tuple[str, ...] = _MODELS,
+        contents: str | list[types.Part],
+        temperature: float = 1.0,
+        *,
+        models: tuple[str, ...] = _MODELS,
 ) -> str:
     client = _get_client()
     fallback_config = types.GenerateContentConfig(temperature=temperature)
@@ -63,7 +63,8 @@ def transcribe_answer(audio: bytes) -> str:
     if not audio:
         raise ValueError("Запис порожній. Запишіть відповідь ще раз.")
     if len(audio) > 10_000_000:
-        raise ValueError("Розмір запису перевищує 10 МБ. Запишіть коротшу відповідь.")
+        raise ValueError(
+            "Розмір запису перевищує 10 МБ. Запишіть коротшу відповідь.")
 
     unclear = "[нерозбірливо]"
     prompt = (
@@ -82,7 +83,8 @@ def transcribe_answer(audio: bytes) -> str:
         models=_AUDIO_MODELS,
     )
     if not transcript or transcript == unclear:
-        raise ValueError("У записі не чути розбірливого мовлення. Спробуйте ще раз.")
+        raise ValueError(
+            "У записі не чути розбірливого мовлення. Спробуйте ще раз.")
     return transcript
 
 
