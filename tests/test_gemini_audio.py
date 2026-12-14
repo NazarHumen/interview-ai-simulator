@@ -11,8 +11,8 @@ class TranscribeAnswerTest(unittest.TestCase):
         requests = []
 
         def generate_content(*, model, contents, config):
-            requests.append(
-                (model, None if config is None else config.temperature))
+            thinking = config.thinking_config if config is not None else None
+            requests.append((model, thinking.thinking_level if thinking else None))
             if len(requests) == 1:
                 raise RuntimeError("Primary model unavailable")
             audio_part = contents[1].inline_data
@@ -28,8 +28,8 @@ class TranscribeAnswerTest(unittest.TestCase):
                 gemini_client.transcribe_answer(audio),
                 "ORM перетворює об'єкти на записи.",
             )
-        self.assertEqual(requests, [("gemini-4-hydrogen", None),
-                                    ("gemini-3.8-flash", 0.0)])
+        self.assertEqual(requests, [("gemini-3.8-flash", "LOW"),
+                                    ("gemini-4-hydrogen", None)])
 
     def test_rejects_audio_without_intelligible_speech(self):
         for text in ("", "[нерозбірливо]"):
