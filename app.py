@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -1038,6 +1039,32 @@ def _load_from_cache(topic_key, idx):
     )
 
 
+def _evaluation_preview(evaluation: dict) -> str:
+    sections = []
+    verdict = evaluation.get("verdict")
+    score = evaluation.get("score")
+    if isinstance(verdict, str) and verdict:
+        if type(score) in (int, float) and 1 <= score <= 10:
+            sections.append(f"**{score}/10**")
+        sections.append(verdict)
+
+    for key, label in (
+        ("strengths", "Сильні сторони"),
+        ("weaknesses", "Слабкі сторони"),
+        ("missing_points", "Пропущені пункти"),
+        ("ideal_answer", "Ідеальна відповідь"),
+        ("follow_up_questions", "Питання для уточнення"),
+    ):
+        content = evaluation.get(key)
+        if isinstance(content, list):
+            content = "\n".join(
+                f"- {item}" for item in content if isinstance(item, str) and item
+            )
+        if isinstance(content, str) and content:
+            sections.append(f"**{label}**\n\n{content}")
+    return "\n\n".join(sections)
+
+
 def _save_answer_to_cache(topic_key, idx):
     """Persist the currently typed answer (keeping any existing evaluation)."""
     current = st.session_state.get(f"answer_{st.session_state.answer_key}", "")
@@ -1307,11 +1334,15 @@ if st.session_state.question:
         if not st.session_state[answer_widget_key].strip():
             st.warning("Будь ласка, введіть відповідь перед оцінкою.")
         else:
+            preview = st.empty()
             with st.spinner("Оцінюємо вашу відповідь…"):
                 try:
                     question_text = q["en"]
                     answer_text = st.session_state[answer_widget_key]
-                    result = evaluate_answer(question_text, answer_text)
+                    result = evaluate_answer(
+                        question_text, answer_text,
+                        on_update=lambda partial: preview.markdown(_evaluation_preview(partial)),
+                    )
                     st.session_state.evaluation = result
                     st.session_state.cache[_cache_key(topic, idx)] = {
                         "answer": answer_text,
@@ -1360,8 +1391,10 @@ if st.session_state.question:
 
                     st.rerun()
                 except ValueError as e:
+                    preview.empty()
                     st.error(str(e))
                 except Exception as e:
+                    preview.empty()
                     st.error(f"Помилка оцінки: {e}")
 
     if col_refresh.button("Очистити", icon=":material/delete_sweep:",
@@ -1390,7 +1423,7 @@ if st.session_state.question:
 if st.session_state.evaluation:
     ev = st.session_state.evaluation
     score = ev.get("score", "—")
-    verdict = ev.get("verdict", "")
+    verdict = escape(str(ev.get("verdict") or ""))
     score_color = "#ffffff" if score >= 7 else "#cccccc" if score >= 4 else "#888888"
 
     # Animated score circle
