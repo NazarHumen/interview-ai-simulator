@@ -77,10 +77,10 @@ streamlit run app.py
 The app tries models in this order and automatically falls back if one is unavailable or over quota:
 
 ```
-gemini-4-hydrogen → gemini-3.8-flash → gemma-4-31b-it → gemma-4-12b
+gemini-3.8-flash → gemini-4-hydrogen → gemma-4-31b-it → gemma-4-12b
 ```
 
-Voice transcription uses the first two models.
+Answer feedback appears while the model is generating it. The app saves the evaluation after it validates the complete response. Voice transcription uses the first two models.
 
 ## User Sessions & Persistence
 
