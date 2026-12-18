@@ -1339,6 +1339,7 @@ if st.session_state.question:
                 try:
                     question_text = q["en"]
                     answer_text = st.session_state[answer_widget_key]
+                    is_first_evaluation = st.session_state.evaluation is None
                     result = evaluate_answer(
                         question_text, answer_text,
                         on_update=lambda partial: preview.markdown(_evaluation_preview(partial)),
@@ -1356,17 +1357,19 @@ if st.session_state.question:
                         "evaluation": result,
                     })
                     # ── Daily streak & recovery tracking ─────────────────────
-                    curr_stats = {
-                        "streak": st.session_state.streak,
-                        "last_activity_date": st.session_state.last_activity_date,
-                        "frozen_streak": st.session_state.frozen_streak,
-                        "recovery_progress": st.session_state.recovery_progress,
-                    }
-                    new_stats, events = record_question_completion(curr_stats)
-                    st.session_state.streak = new_stats["streak"]
-                    st.session_state.last_activity_date = new_stats["last_activity_date"]
-                    st.session_state.frozen_streak = new_stats["frozen_streak"]
-                    st.session_state.recovery_progress = new_stats["recovery_progress"]
+                    events = {}
+                    if is_first_evaluation:
+                        curr_stats = {
+                            "streak": st.session_state.streak,
+                            "last_activity_date": st.session_state.last_activity_date,
+                            "frozen_streak": st.session_state.frozen_streak,
+                            "recovery_progress": st.session_state.recovery_progress,
+                        }
+                        new_stats, events = record_question_completion(curr_stats)
+                        st.session_state.streak = new_stats["streak"]
+                        st.session_state.last_activity_date = new_stats["last_activity_date"]
+                        st.session_state.frozen_streak = new_stats["frozen_streak"]
+                        st.session_state.recovery_progress = new_stats["recovery_progress"]
 
                     # Gamification
                     score = result.get("score", 0)
