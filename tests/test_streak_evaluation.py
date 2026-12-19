@@ -26,8 +26,9 @@ class StreakEvaluationTest(unittest.TestCase):
 
         for streak, frozen in ((3, 0), (0, 3)):
             with self.subTest(streak=streak, frozen=frozen), TemporaryDirectory() as data_dir:
+                project_dir = Path(data_dir)
                 with (
-                    patch.object(user_store, "_DATA_DIR", Path(data_dir)),
+                    patch.object(user_store, "_DATA_DIR", project_dir / "data"),
                     patch.object(user_store, "get_client", return_value=None),
                     patch("services.gemini_client.evaluate_answer", return_value=feedback),
                 ):
@@ -43,6 +44,9 @@ class StreakEvaluationTest(unittest.TestCase):
                     app.session_state["user"] = {"id": user_id, "username": "tester"}
                     app.run()
                     self.assertEqual(app.text_area[0].value, "Saved answer")
+                    user_dir = project_dir / "users" / user_id
+                    self.assertTrue((user_dir / "stats.json").is_file())
+                    self.assertTrue((user_dir / "answers_cache.json").is_file())
 
                     self._click(app, "Оцінити відповідь")
                     saved = user_store.load_user_stats(user_id)
