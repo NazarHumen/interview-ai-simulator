@@ -13,9 +13,11 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
-from pathlib import Path
+from io import BytesIO
+from pathlib import Path, PureWindowsPath
 from typing import Optional
 from uuid import uuid4
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from services.supabase_client import get_client
 
@@ -72,39 +74,68 @@ def _cache_key(topic: str, idx: int) -> str:
     return f"{topic}::{idx}"
 
 
-def archive_answer(
-        user_id: str,
-        topic: str,
-        idx: int,
-        question: dict,
-        answer: str,
-        evaluation: dict,
-) -> None:
-    """Save the latest evaluated answer for this user and question."""
+def _archive_location(user_id: str, topic: str, idx: int, question: dict) -> Path:
     for part in (topic, user_id):
-        if Path(part).name != part or part in {"", ".", ".."}:
+        if PureWindowsPath(part).name != part or part in {"", ".", ".."}:
             raise ValueError("Не вдалося визначити папку для збереження відповіді.")
-
-    directory = _DATA_DIR.parent / "answers" / topic / user_id
-    directory.mkdir(parents=True, exist_ok=True)
     words = re.findall(r"\w+", question["uk"])[:5]
     prefix = "-".join(words)[:70].rstrip("-") or "Питання"
-    path = directory / f"{prefix}-{idx + 1}.json"
-    temp_path = directory / f".{uuid4().hex}.tmp"
-    record = {
+    return Path("answers") / topic / user_id / f"{prefix}-{idx + 1}.json"
+
+
+def _archive_record(user_id: str, topic: str, idx: int, question: dict,
+                    answer: str, evaluation: dict) -> dict:
+    snapshot = evaluation.get("_archive", {})
+    return {
         "user_id": user_id,
         "topic": topic,
         "question_index": idx,
-        "question": question,
-        "answer": answer,
-        "evaluation": evaluation,
-        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        "question": snapshot.get("question", question),
+        "answer": snapshot.get("answer", answer),
+        "evaluation": {key: value for key, value in evaluation.items() if key != "_archive"},
+        "evaluated_at": snapshot.get("evaluated_at"),
     }
+
+
+def _write_answer_json(path: Path, record: dict) -> None:
+    temp_path = path.parent / f".{uuid4().hex}.tmp"
     try:
         temp_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
         temp_path.replace(path)
     finally:
         temp_path.unlink(missing_ok=True)
+
+
+def archive_answer(user_id: str, topic: str, idx: int, question: dict,
+                   answer: str, evaluation: dict) -> None:
+    """Write the evaluated answer to the server's local folder."""
+    record = _archive_record(user_id, topic, idx, question, answer, evaluation)
+    path = _DATA_DIR.parent / _archive_location(user_id, topic, idx, record["question"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _write_answer_json(path, record)
+
+
+def export_answers(user_id: str, answers: dict, question_bank: dict) -> bytes:
+    """Export evaluated answers as topic folders with one JSON per question."""
+    buffer = BytesIO()
+    with ZipFile(buffer, "w", compression=ZIP_DEFLATED) as archive:
+        for key, entry in answers.items():
+            evaluation = entry.get("evaluation")
+            topic, _, index = key.rpartition("::")
+            if not evaluation or not index.isdecimal():
+                continue
+            idx = int(index)
+            questions = question_bank.get(topic, [])
+            question = questions[idx] if idx < len(questions) else None
+            record = _archive_record(user_id, topic, idx, question, entry["answer"], evaluation)
+            if not record["question"]:
+                continue
+            try:
+                path = _archive_location(user_id, topic, idx, record["question"])
+            except ValueError:
+                continue
+            archive.writestr(path.as_posix(), json.dumps(record, ensure_ascii=False, indent=2))
+    return buffer.getvalue()
 
 
 # ── Answers cache ─────────────────────────────────────────────────────────────
@@ -138,28 +169,52 @@ def save_answer(
         idx: int,
         answer: str,
         evaluation: Optional[dict],
-) -> None:
+        *,
+        question: Optional[dict] = None,
+        draft_only: bool = False,
+) -> Optional[dict]:
+    if question is not None and evaluation is not None:
+        # Keep the exact answer that was graded if the editor is later saved as a draft.
+        evaluation = {
+            **evaluation,
+            "_archive": {"question": question, "answer": answer,
+                         "evaluated_at": datetime.now(timezone.utc).isoformat()},
+        }
     client = get_client() if user_id else None
     if client is not None:
+        row = {"user_id": user_id, "topic": topic, "q_index": idx, "answer": answer}
+        if not draft_only:
+            row["evaluation"] = evaluation
         try:
-            client.table("user_answers").upsert(
-                {
-                    "user_id": user_id,
-                    "topic": topic,
-                    "q_index": idx,
-                    "answer": answer,
-                    "evaluation": evaluation,
-                },
+            table = client.table("user_answers")
+            written = table.upsert(
+                row,
                 on_conflict="user_id,topic,q_index",
+                ignore_duplicates=draft_only,
             ).execute()
-            return
-        except Exception:
-            pass
+            if draft_only and not written.data:
+                # Another session may have evaluated this question since it was loaded.
+                (table.update({"answer": answer})
+                 .eq("user_id", user_id)
+                 .eq("topic", topic)
+                 .eq("q_index", idx)
+                 .is_("evaluation", "null")
+                 .execute())
+            return evaluation
+        except Exception as e:
+            if question is not None:
+                raise ValueError("Не вдалося зберегти оцінену відповідь у Supabase. Спробуйте ще раз.") from e
     answers_path, _ = _local_paths(user_id)
     cache = _read_json(answers_path)
-    cache[_cache_key(topic, idx)] = {"answer": answer,
-                                     "evaluation": evaluation}
-    _write_json(answers_path, cache)
+    key = _cache_key(topic, idx)
+    if draft_only and cache.get(key, {}).get("evaluation") is not None:
+        return cache[key]["evaluation"]
+    cache[key] = {"answer": answer, "evaluation": evaluation}
+    if question is not None:
+        _write_answer_json(answers_path, cache)
+    else:
+        _write_json(answers_path, cache)
+    return evaluation
 
 
 def delete_answer(user_id: Optional[str], topic: str, idx: int) -> None:
