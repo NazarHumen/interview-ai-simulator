@@ -33,11 +33,16 @@ Thumbs.db
 data/progress.json
 
 # Per-user local fallback storage
-data/users/
+users/
 data/revoked_tokens.json
 data/.session_secret
+data/
+
+# Submitted answer archive
+/answers/
 
 # Streamlit secrets (contain Supabase keys)
 .streamlit/secrets.toml
 
 .junie/
+docs/
