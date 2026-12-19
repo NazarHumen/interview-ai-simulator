@@ -2,8 +2,7 @@
 
 Primary backend: Supabase (tables `user_answers`, `user_progress`).
 Fallback: local JSON files (kept for offline/dev or when Supabase is down).
-Fallback files are per-user: `data/users/<user_id>/answers_cache.json`
-and `data/users/<user_id>/progress.json`.
+Per-user fallback files live in `users/<user_id>/` at the project root.
 
 If no user_id is provided (anonymous/dev), the legacy shared files
 `data/answers_cache.json` and `data/progress.json` are used — matching the
@@ -12,8 +11,11 @@ previous behavior so nothing breaks.
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from uuid import uuid4
 
 from services.supabase_client import get_client
 
@@ -24,12 +26,17 @@ _LEGACY_STATS = _DATA_DIR / "stats.json"
 
 
 # ── Local fallback paths ──────────────────────────────────────────────────────
+def _user_dir(user_id: str) -> Path:
+    directory = _DATA_DIR.parent / "users" / str(user_id)
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
 def _local_paths(user_id: Optional[str]) -> tuple[Path, Path]:
     if not user_id:
         return _LEGACY_ANSWERS, _LEGACY_PROGRESS
     try:
-        base = _DATA_DIR / "users" / str(user_id)
-        base.mkdir(parents=True, exist_ok=True)
+        base = _user_dir(user_id)
         return base / "answers_cache.json", base / "progress.json"
     except OSError:
         return _LEGACY_ANSWERS, _LEGACY_PROGRESS
@@ -39,9 +46,7 @@ def _stats_path(user_id: Optional[str]) -> Path:
     if not user_id:
         return _LEGACY_STATS
     try:
-        base = _DATA_DIR / "users" / str(user_id)
-        base.mkdir(parents=True, exist_ok=True)
-        return base / "stats.json"
+        return _user_dir(user_id) / "stats.json"
     except OSError:
         return _LEGACY_STATS
 
@@ -65,6 +70,41 @@ def _write_json(path: Path, data: dict) -> None:
 
 def _cache_key(topic: str, idx: int) -> str:
     return f"{topic}::{idx}"
+
+
+def archive_answer(
+        user_id: str,
+        topic: str,
+        idx: int,
+        question: dict,
+        answer: str,
+        evaluation: dict,
+) -> None:
+    """Save the latest evaluated answer for this user and question."""
+    for part in (topic, user_id):
+        if Path(part).name != part or part in {"", ".", ".."}:
+            raise ValueError("Не вдалося визначити папку для збереження відповіді.")
+
+    directory = _DATA_DIR.parent / "answers" / topic / user_id
+    directory.mkdir(parents=True, exist_ok=True)
+    words = re.findall(r"\w+", question["uk"])[:5]
+    prefix = "-".join(words)[:70].rstrip("-") or "Питання"
+    path = directory / f"{prefix}-{idx + 1}.json"
+    temp_path = directory / f".{uuid4().hex}.tmp"
+    record = {
+        "user_id": user_id,
+        "topic": topic,
+        "question_index": idx,
+        "question": question,
+        "answer": answer,
+        "evaluation": evaluation,
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        temp_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        temp_path.replace(path)
+    finally:
+        temp_path.unlink(missing_ok=True)
 
 
 # ── Answers cache ─────────────────────────────────────────────────────────────
