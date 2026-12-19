@@ -15,12 +15,14 @@ from services.session_manager import (
     revoke_session_token,
     verify_session_token,
 )
-from services.streak import evaluate_daily_streak_status, record_question_completion
+from services.streak import evaluate_daily_streak_status, \
+    record_question_completion
 from services.supabase_client import AuthError, \
     is_admin_user, \
     is_available as supabase_available, \
     last_error as supabase_error, sign_in, sign_up
-from services.user_store import delete_answer, load_answers, load_progress, \
+from services.user_store import archive_answer, delete_answer, load_answers, \
+    load_progress, \
     load_user_stats, save_answer, save_user_stats
 
 # ── Data ──────────────────────────────────────────────────────────────────────
@@ -769,7 +771,8 @@ if st.session_state.user is None and not st.session_state.get("_clear_cookie"):
             st.session_state.session_token = _existing_token
             st.session_state._cache_loaded = False
             st.session_state._stats_loaded = False
-            if hasattr(st, "query_params") and st.query_params.get("session") != _existing_token:
+            if hasattr(st, "query_params") and st.query_params.get(
+                    "session") != _existing_token:
                 st.query_params["session"] = _existing_token
         else:
             revoke_session_token(_existing_token)
@@ -822,7 +825,8 @@ def _render_auth_screen():
                 password = st.text_input("Пароль", type="password",
                                          key="login_password",
                                          placeholder="••••••••")
-                remember_me = st.checkbox("Запам'ятати мене (15 днів)", value=True, key="login_remember_me")
+                remember_me = st.checkbox("Запам'ятати мене (15 днів)",
+                                          value=True, key="login_remember_me")
                 submitted = st.form_submit_button(
                     "Увійти", use_container_width=True,
                     icon=":material/login:",
@@ -831,7 +835,8 @@ def _render_auth_screen():
                     try:
                         user = sign_in(username, password)
                         expiry_days = 15 if remember_me else 1
-                        token = create_session_token(user, expiry_days=expiry_days)
+                        token = create_session_token(user,
+                                                     expiry_days=expiry_days)
                         st.session_state.user = user
                         st.session_state.session_token = token
                         st.session_state._sync_cookie_token = token
@@ -855,7 +860,8 @@ def _render_auth_screen():
                                          type="password",
                                          key="signup_password",
                                          placeholder="••••••••")
-                remember_me = st.checkbox("Запам'ятати мене (15 днів)", value=True, key="signup_remember_me")
+                remember_me = st.checkbox("Запам'ятати мене (15 днів)",
+                                          value=True, key="signup_remember_me")
                 submitted = st.form_submit_button(
                     "Створити акаунт", use_container_width=True,
                     icon=":material/person_add:",
@@ -864,7 +870,8 @@ def _render_auth_screen():
                     try:
                         user = sign_up(username, password)
                         expiry_days = 15 if remember_me else 1
-                        token = create_session_token(user, expiry_days=expiry_days)
+                        token = create_session_token(user,
+                                                     expiry_days=expiry_days)
                         st.session_state.user = user
                         st.session_state.session_token = token
                         st.session_state._sync_cookie_token = token
@@ -944,7 +951,8 @@ else:
         "recovery_progress": st.session_state.recovery_progress,
     }
     updated_stats, burned = evaluate_daily_streak_status(curr_stats)
-    if burned and updated_stats["frozen_streak"] != st.session_state.frozen_streak:
+    if burned and updated_stats[
+        "frozen_streak"] != st.session_state.frozen_streak:
         st.session_state.streak = updated_stats["streak"]
         st.session_state.frozen_streak = updated_stats["frozen_streak"]
         st.session_state.recovery_progress = updated_stats["recovery_progress"]
@@ -957,7 +965,8 @@ def _on_streak_dialog_dismiss():
     st.session_state.show_streak_dialog = False
 
 
-@st.dialog("🔥 Ваша серія згоріла!", width="small", on_dismiss=_on_streak_dialog_dismiss)
+@st.dialog("🔥 Ваша серія згоріла!", width="small",
+           on_dismiss=_on_streak_dialog_dismiss)
 def _show_streak_burned_dialog(frozen_streak: int, progress: int = 0):
     st.markdown(
         f"""
@@ -989,7 +998,8 @@ def _show_streak_burned_dialog(frozen_streak: int, progress: int = 0):
         """,
         unsafe_allow_html=True,
     )
-    if st.button("Зрозуміло, пройти 2 питання", type="primary", use_container_width=True):
+    if st.button("Зрозуміло, пройти 2 питання", type="primary",
+                 use_container_width=True):
         st.session_state.show_streak_dialog = False
         st.rerun()
 
@@ -998,7 +1008,8 @@ def _on_restored_dialog_dismiss():
     st.session_state.show_restored_dialog = False
 
 
-@st.dialog("🎉 Серію відновлено!", width="small", on_dismiss=_on_restored_dialog_dismiss)
+@st.dialog("🎉 Серію відновлено!", width="small",
+           on_dismiss=_on_restored_dialog_dismiss)
 def _show_streak_restored_dialog(restored_streak: int):
     st.markdown(
         f"""
@@ -1019,7 +1030,8 @@ def _show_streak_restored_dialog(restored_streak: int):
         """,
         unsafe_allow_html=True,
     )
-    if st.button("Чудово, продовжити!", type="primary", use_container_width=True):
+    if st.button("Чудово, продовжити!", type="primary",
+                 use_container_width=True):
         st.session_state.show_restored_dialog = False
         st.rerun()
 
@@ -1031,6 +1043,7 @@ def _cache_key(topic_key, idx):
 
 def _load_from_cache(topic_key, idx):
     """Restore saved answer text and evaluation for a (topic, idx) pair."""
+    st.session_state.question_topic = topic_key
     entry = st.session_state.cache.get(_cache_key(topic_key, idx))
     st.session_state.evaluation = entry["evaluation"] if entry else None
     st.session_state.answer_key += 1
@@ -1049,16 +1062,17 @@ def _evaluation_preview(evaluation: dict) -> str:
         sections.append(verdict)
 
     for key, label in (
-        ("strengths", "Сильні сторони"),
-        ("weaknesses", "Слабкі сторони"),
-        ("missing_points", "Пропущені пункти"),
-        ("ideal_answer", "Ідеальна відповідь"),
-        ("follow_up_questions", "Питання для уточнення"),
+            ("strengths", "Сильні сторони"),
+            ("weaknesses", "Слабкі сторони"),
+            ("missing_points", "Пропущені пункти"),
+            ("ideal_answer", "Ідеальна відповідь"),
+            ("follow_up_questions", "Питання для уточнення"),
     ):
         content = evaluation.get(key)
         if isinstance(content, list):
             content = "\n".join(
-                f"- {item}" for item in content if isinstance(item, str) and item
+                f"- {item}" for item in content if
+                isinstance(item, str) and item
             )
         if isinstance(content, str) and content:
             sections.append(f"**{label}**\n\n{content}")
@@ -1126,16 +1140,17 @@ _col_logout_l, _col_logout_r = st.columns([5, 1])
 with _col_logout_r:
     if st.button("Вийти", icon=":material/logout:", use_container_width=True):
         _token_to_revoke = (
-            st.session_state.get("session_token")
-            or get_browser_session_token()
+                st.session_state.get("session_token")
+                or get_browser_session_token()
         )
         if _token_to_revoke:
             revoke_session_token(_token_to_revoke)
         if hasattr(st, "query_params") and "session" in st.query_params:
             del st.query_params["session"]
         st.session_state._clear_cookie = True
-        for _k in ["user", "session_token", "_sync_cookie_token", "_sync_cookie_days",
-                   "_cache_loaded", "cache", "question",
+        for _k in ["user", "session_token", "_sync_cookie_token",
+                   "_sync_cookie_days",
+                   "_cache_loaded", "cache", "question", "question_topic",
                    "evaluation", "history", "q_index", "q_total",
                    "_stats_loaded", "streak", "xp", "level", "badges",
                    "frozen_streak", "recovery_progress", "last_activity_date",
@@ -1205,13 +1220,17 @@ if st.session_state.frozen_streak > 0:
             unsafe_allow_html=True,
         )
     with col_alert_btn:
-        if st.button("Поп-ап", icon=":material/visibility:", use_container_width=True, help="Відкрити вікно відновлення"):
+        if st.button("Поп-ап", icon=":material/visibility:",
+                     use_container_width=True,
+                     help="Відкрити вікно відновлення"):
             st.session_state.show_streak_dialog = True
             st.rerun()
 
 # ── Trigger streak dialogs if requested ──────────────────────────────────────
-if st.session_state.get("show_streak_dialog") and st.session_state.frozen_streak > 0:
-    _show_streak_burned_dialog(st.session_state.frozen_streak, st.session_state.recovery_progress)
+if st.session_state.get(
+        "show_streak_dialog") and st.session_state.frozen_streak > 0:
+    _show_streak_burned_dialog(st.session_state.frozen_streak,
+                               st.session_state.recovery_progress)
 
 if st.session_state.get("show_restored_dialog"):
     _show_streak_restored_dialog(st.session_state.streak)
@@ -1270,6 +1289,7 @@ if st.button("Розпочати / Продовжити", icon=":material/play_a
 # ── Question display ──────────────────────────────────────────────────────────
 if st.session_state.question:
     q = st.session_state.question
+    topic = st.session_state.get("question_topic", topic)
     idx = st.session_state.q_index
     total = st.session_state.q_total
     color = _topic_color(topic)
@@ -1293,9 +1313,9 @@ if st.session_state.question:
             )
 
     if recording is not None and st.button(
-        "Розшифрувати запис",
-        icon=":material/transcribe:",
-        help="Gemini розшифрує запис і замінить текст у полі відповіді.",
+            "Розшифрувати запис",
+            icon=":material/transcribe:",
+            help="Gemini розшифрує запис і замінить текст у полі відповіді.",
     ):
         with st.spinner("Розшифровуємо запис…"):
             try:
@@ -1342,8 +1362,15 @@ if st.session_state.question:
                     is_first_evaluation = st.session_state.evaluation is None
                     result = evaluate_answer(
                         question_text, answer_text,
-                        on_update=lambda partial: preview.markdown(_evaluation_preview(partial)),
+                        on_update=lambda partial: preview.markdown(
+                            _evaluation_preview(partial)),
                     )
+                    try:
+                        archive_answer(_USER_ID, topic, idx, q, answer_text,
+                                       result)
+                    except OSError as e:
+                        raise ValueError(
+                            "Не вдалося зберегти відповідь у JSON.") from e
                     st.session_state.evaluation = result
                     st.session_state.cache[_cache_key(topic, idx)] = {
                         "answer": answer_text,
@@ -1365,11 +1392,15 @@ if st.session_state.question:
                             "frozen_streak": st.session_state.frozen_streak,
                             "recovery_progress": st.session_state.recovery_progress,
                         }
-                        new_stats, events = record_question_completion(curr_stats)
+                        new_stats, events = record_question_completion(
+                            curr_stats)
                         st.session_state.streak = new_stats["streak"]
-                        st.session_state.last_activity_date = new_stats["last_activity_date"]
-                        st.session_state.frozen_streak = new_stats["frozen_streak"]
-                        st.session_state.recovery_progress = new_stats["recovery_progress"]
+                        st.session_state.last_activity_date = new_stats[
+                            "last_activity_date"]
+                        st.session_state.frozen_streak = new_stats[
+                            "frozen_streak"]
+                        st.session_state.recovery_progress = new_stats[
+                            "recovery_progress"]
 
                     # Gamification
                     score = result.get("score", 0)
@@ -1386,11 +1417,16 @@ if st.session_state.question:
                         st.session_state.show_restored_dialog = True
                     elif events.get("recovery_step"):
                         step = events["recovery_step"]
-                        st.toast(f"⚡ Пройдено {step} з 2 питань для відновлення серії!", icon="🔥")
+                        st.toast(
+                            f"⚡ Пройдено {step} з 2 питань для відновлення серії!",
+                            icon="🔥")
                     elif events.get("new_day_increment"):
-                        st.toast(f"🔥 Щоденну серію продовжено: {st.session_state.streak} дн.!", icon="🔥")
+                        st.toast(
+                            f"🔥 Щоденну серію продовжено: {st.session_state.streak} дн.!",
+                            icon="🔥")
                     elif events.get("first_day"):
-                        st.toast("🔥 Початок нової щоденної серії: 1 день!", icon="🔥")
+                        st.toast("🔥 Початок нової щоденної серії: 1 день!",
+                                 icon="🔥")
 
                     st.rerun()
                 except ValueError as e:
@@ -1523,13 +1559,15 @@ if len(st.session_state.history) > 1:
 # ── Admin Testing tools ──────────────────────────────────────────────────────
 if _IS_ADMIN:
     with st.expander("🛠️ Адмін: Тестування щоденної серії", expanded=False):
-        st.caption("Цей блок доступний лише під акаунтом адміністратора для перевірки згоряння та відновлення серії.")
+        st.caption(
+            "Цей блок доступний лише під акаунтом адміністратора для перевірки згоряння та відновлення серії.")
         c_dev1, c_dev2, c_dev3 = st.columns(3)
         if c_dev1.button("Симулювати згоряння серії"):
             st.session_state.streak = 5
             st.session_state.frozen_streak = 0
             st.session_state.recovery_progress = 0
-            st.session_state.last_activity_date = (date.today() - timedelta(days=3)).isoformat()
+            st.session_state.last_activity_date = (
+                        date.today() - timedelta(days=3)).isoformat()
             curr = {
                 "streak": 5,
                 "last_activity_date": st.session_state.last_activity_date,
