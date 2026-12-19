@@ -21,7 +21,7 @@ from services.supabase_client import AuthError, \
     is_admin_user, \
     is_available as supabase_available, \
     last_error as supabase_error, sign_in, sign_up
-from services.user_store import archive_answer, delete_answer, load_answers, \
+from services.user_store import archive_answer, delete_answer, export_answers, load_answers, \
     load_progress, \
     load_user_stats, save_answer, save_user_stats
 
@@ -1048,7 +1048,7 @@ def _load_from_cache(topic_key, idx):
     st.session_state.evaluation = entry["evaluation"] if entry else None
     st.session_state.answer_key += 1
     st.session_state[f"answer_{st.session_state.answer_key}"] = (
-        entry["answer"] if entry else ""
+        entry.get("draft", entry["answer"]) if entry else ""
     )
 
 
@@ -1080,15 +1080,19 @@ def _evaluation_preview(evaluation: dict) -> str:
 
 
 def _save_answer_to_cache(topic_key, idx):
-    """Persist the currently typed answer (keeping any existing evaluation)."""
+    """Keep edits to an evaluated answer as a draft in this session."""
     current = st.session_state.get(f"answer_{st.session_state.answer_key}", "")
-    entry = st.session_state.cache.get(_cache_key(topic_key, idx)) or {}
-    evaluation = entry.get("evaluation")
-    st.session_state.cache[_cache_key(topic_key, idx)] = {
+    key = _cache_key(topic_key, idx)
+    entry = st.session_state.cache.get(key, {})
+    if entry.get("evaluation") is not None:
+        entry["draft"] = current
+        return
+
+    save_answer(_USER_ID, topic_key, idx, current, None, draft_only=True)
+    st.session_state.cache[key] = {
         "answer": current,
-        "evaluation": evaluation,
+        "evaluation": None,
     }
-    save_answer(_USER_ID, topic_key, idx, current, evaluation)
 
 
 def _add_badge(badge: str):
@@ -1365,18 +1369,18 @@ if st.session_state.question:
                         on_update=lambda partial: preview.markdown(
                             _evaluation_preview(partial)),
                     )
+                    saved_evaluation = save_answer(_USER_ID, topic, idx, answer_text,
+                                                   result, question=q)
                     try:
                         archive_answer(_USER_ID, topic, idx, q, answer_text,
-                                       result)
-                    except OSError as e:
-                        raise ValueError(
-                            "Не вдалося зберегти відповідь у JSON.") from e
+                                       saved_evaluation)
+                    except (OSError, ValueError):
+                        st.session_state.answer_archive_failed = True
                     st.session_state.evaluation = result
                     st.session_state.cache[_cache_key(topic, idx)] = {
                         "answer": answer_text,
-                        "evaluation": result,
+                        "evaluation": saved_evaluation,
                     }
-                    save_answer(_USER_ID, topic, idx, answer_text, result)
                     st.session_state.history.append({
                         "topic": topic,
                         "question": q,
@@ -1459,6 +1463,9 @@ if st.session_state.question:
             st.error(f"Помилка: {e}")
 
 # ── Evaluation results ────────────────────────────────────────────────────────
+if st.session_state.pop("answer_archive_failed", False):
+    st.warning("Оцінку збережено. Сервер не зміг записати локальний JSON. Скопіювати файли можна через ZIP.")
+
 if st.session_state.evaluation:
     ev = st.session_state.evaluation
     score = ev.get("score", "—")
@@ -1532,6 +1539,16 @@ if st.session_state.evaluation:
         with st.expander("Питання для уточнення", icon=":material/forum:"):
             for fq in ev["follow_up_questions"]:
                 st.markdown(f"- {fq}")
+
+if any(entry.get("evaluation") for entry in st.session_state.cache.values()):
+    st.download_button(
+        "Завантажити збережені відповіді (ZIP)",
+        data=export_answers(_USER_ID, st.session_state.cache, questions_bank),
+        file_name="answers.zip",
+        mime="application/zip",
+        on_click="ignore",
+        icon=":material/download:",
+    )
 
 # ── Session history ───────────────────────────────────────────────────────────
 if len(st.session_state.history) > 1:
