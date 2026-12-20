@@ -1,0 +1,31 @@
+{
+  "user_id": "aba22fd3-b158-4f74-8cc9-18e9439e1d37",
+  "topic": "Databases",
+  "question_index": 6,
+  "question": {
+    "en": "What are the categories of SQL commands?",
+    "uk": "Які є категорії SQL команд?"
+  },
+  "answer": "SQL команди групуються за призначеннями. DDL(Data Definition Language) - відповідає за структуру  бази даних (CREATE, ALTER, DROP), DML(Data Manipulation Language) - відповідає за маніпуляцію данними (INSERT, UPDATE, DELETE), DCL(DATA CONTROL LANGUAGE) - відповідає за права доступа (GRANT, REVOKE), TCL(TRANSACTION CONTROL LANGUAGE) - відповідає за керування транзакцій(BEGIN, COMMIT, ROLLBACK, SAVEPOINT). Також в нас є команда SELECT яка використовується для читання данних, її можна віднести як до DML так і до DQL(Data QUERY LANGUAGE) - мова запитів до даних.",
+  "evaluation": {
+    "score": 10,
+    "verdict": "Відмінна, вичерпна та технічно точна відповідь. Кандидат правильно назвав усі основні категорії, надав відповідні команди та слушно виділив DQL/SELECT.",
+    "strengths": [
+      "Названо всі 5 основних категорій: DDL, DML, DCL, TCL, DQL",
+      "Правильно вказано призначення кожної категорії з конкретними прикладами команд",
+      "Чудово зазначено нюанс щодо команди SELECT, яку часто відносять як до DML, так і окремо виділяють у DQL",
+      "Згадано команду SAVEPOINT у межах TCL, що свідчить про глибокі знання"
+    ],
+    "weaknesses": [],
+    "ideal_answer": "Команди SQL поділяються на 5 основних категорій залежно від їхньої функціональності: 1. DDL (Data Definition Language) — визначає структуру та схему бази даних (CREATE, ALTER, DROP, TRUNCATE). 2. DML (Data Manipulation Language) — використовується для зміни та маніпулювання даними (INSERT, UPDATE, DELETE). 3. DQL (Data Query Language) — призначена для вибірки та читання даних (SELECT). Іноді її включають до DML. 4. DCL (Data Control Language) — керує правами доступу користувачів (GRANT, REVOKE). 5. TCL (Transaction Control Language) — управляє транзакціями у базі даних (COMMIT, ROLLBACK, SAVEPOINT).",
+    "missing_points": [
+      "Можна було б додатково згадати такі команди, як TRUNCATE (для DDL) або MERGE/UPSERT (для DML), але це не є критичним недоліком"
+    ],
+    "follow_up_questions": [
+      "До якої категорії (DDL чи DML) належить команда TRUNCATE і чим вона відрізняється від DELETE?",
+      "Як команда SAVEPOINT використовується всередині транзакції?",
+      "Чи призводить виконання команд DDL до автоматичного коміту поточної транзакції?"
+    ]
+  },
+  "evaluated_at": null
+}
