@@ -21,7 +21,7 @@ from services.supabase_client import AuthError, \
     is_admin_user, \
     is_available as supabase_available, \
     last_error as supabase_error, sign_in, sign_up
-from services.user_store import archive_answer, delete_answer, export_answers, load_answers, \
+from services.user_store import archive_answer, delete_answer, load_answers, \
     load_progress, \
     load_user_stats, save_answer, save_user_stats
 
@@ -1464,7 +1464,7 @@ if st.session_state.question:
 
 # ── Evaluation results ────────────────────────────────────────────────────────
 if st.session_state.pop("answer_archive_failed", False):
-    st.warning("Оцінку збережено. Сервер не зміг записати локальний JSON. Скопіювати файли можна через ZIP.")
+    st.warning("Оцінку збережено. Сервер не зміг записати локальний JSON.")
 
 if st.session_state.evaluation:
     ev = st.session_state.evaluation
@@ -1539,16 +1539,6 @@ if st.session_state.evaluation:
         with st.expander("Питання для уточнення", icon=":material/forum:"):
             for fq in ev["follow_up_questions"]:
                 st.markdown(f"- {fq}")
-
-if any(entry.get("evaluation") for entry in st.session_state.cache.values()):
-    st.download_button(
-        "Завантажити збережені відповіді (ZIP)",
-        data=export_answers(_USER_ID, st.session_state.cache, questions_bank),
-        file_name="answers.zip",
-        mime="application/zip",
-        on_click="ignore",
-        icon=":material/download:",
-    )
 
 # ── Session history ───────────────────────────────────────────────────────────
 if len(st.session_state.history) > 1:
