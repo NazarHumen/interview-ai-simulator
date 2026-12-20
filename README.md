@@ -82,6 +82,12 @@ gemini-3.8-flash → gemini-4-hydrogen → gemma-4-31b-it → gemma-4-12b
 
 Answer feedback appears while the model is generating it. The app saves the evaluation after it validates the complete response. Voice transcription uses the first two models.
 
+## Local answer files
+
+Evaluated answers written by a local instance appear under `answers/<topic>/<user_id>/`. Each JSON contains the question, the evaluated answer, and its feedback. A successful reevaluation updates that question's file.
+
+When you use a hosted instance, run `python sync_answers.py` on the computer where you want the files. The sync reads the configured account from Supabase and updates that computer's `answers/` folder. Set `SUPABASE_URL`, `SUPABASE_KEY`, and `ANSWERS_SYNC_USERNAME` in the local `.env`. A single username in `ADMIN_USERNAMES` is also accepted. Run the script periodically with a local scheduler for automatic updates.
+
 ## User Sessions & Persistence
 
 - **Long-lived sessions:** Users stay logged in for up to 15 days thanks to HMAC-SHA256 signed session tokens.
