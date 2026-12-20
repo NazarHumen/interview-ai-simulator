@@ -13,11 +13,9 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
-from io import BytesIO
 from pathlib import Path, PureWindowsPath
 from typing import Optional
 from uuid import uuid4
-from zipfile import ZIP_DEFLATED, ZipFile
 
 from services.supabase_client import get_client
 
@@ -83,7 +81,7 @@ def _archive_location(user_id: str, topic: str, idx: int, question: dict) -> Pat
     return Path("answers") / topic / user_id / f"{prefix}-{idx + 1}.json"
 
 
-def _archive_record(user_id: str, topic: str, idx: int, question: dict,
+def _archive_record(user_id: str, topic: str, idx: int, question: dict | None,
                     answer: str, evaluation: dict) -> dict:
     snapshot = evaluation.get("_archive", {})
     return {
@@ -106,36 +104,46 @@ def _write_answer_json(path: Path, record: dict) -> None:
         temp_path.unlink(missing_ok=True)
 
 
-def archive_answer(user_id: str, topic: str, idx: int, question: dict,
-                   answer: str, evaluation: dict) -> None:
-    """Write the evaluated answer to the server's local folder."""
-    record = _archive_record(user_id, topic, idx, question, answer, evaluation)
-    path = _DATA_DIR.parent / _archive_location(user_id, topic, idx, record["question"])
+def _save_archive_record(record: dict) -> bool:
+    path = _DATA_DIR.parent / _archive_location(
+        record["user_id"], record["topic"], record["question_index"], record["question"],
+    )
+    previous = _read_json(path)
+    if previous == record or (previous.get("evaluated_at") or "") > (record["evaluated_at"] or ""):
+        return False
     path.parent.mkdir(parents=True, exist_ok=True)
     _write_answer_json(path, record)
+    return True
 
 
-def export_answers(user_id: str, answers: dict, question_bank: dict) -> bytes:
-    """Export evaluated answers as topic folders with one JSON per question."""
-    buffer = BytesIO()
-    with ZipFile(buffer, "w", compression=ZIP_DEFLATED) as archive:
-        for key, entry in answers.items():
-            evaluation = entry.get("evaluation")
-            topic, _, index = key.rpartition("::")
-            if not evaluation or not index.isdecimal():
-                continue
-            idx = int(index)
-            questions = question_bank.get(topic, [])
-            question = questions[idx] if idx < len(questions) else None
-            record = _archive_record(user_id, topic, idx, question, entry["answer"], evaluation)
-            if not record["question"]:
-                continue
-            try:
-                path = _archive_location(user_id, topic, idx, record["question"])
-            except ValueError:
-                continue
-            archive.writestr(path.as_posix(), json.dumps(record, ensure_ascii=False, indent=2))
-    return buffer.getvalue()
+def archive_answer(user_id: str, topic: str, idx: int, question: dict,
+                   answer: str, evaluation: dict) -> None:
+    """Write the evaluated answer to the local folder."""
+    _save_archive_record(_archive_record(user_id, topic, idx, question, answer, evaluation))
+
+
+def _remote_answer_rows(client, user_id: str) -> list[dict]:
+    return (
+        client.table("user_answers")
+        .select("topic, q_index, answer, evaluation")
+        .eq("user_id", user_id)
+        .execute()
+    ).data or []
+
+
+def sync_answer_archive(client, user_id: str, question_bank: dict) -> int:
+    """Write new or updated evaluations from Supabase to the local archive."""
+    updated = 0
+    for row in _remote_answer_rows(client, user_id):
+        if not row["evaluation"]:
+            continue
+        topic, idx = row["topic"], row["q_index"]
+        questions = question_bank.get(topic, [])
+        question = questions[idx] if 0 <= idx < len(questions) else None
+        record = _archive_record(user_id, topic, idx, question, row["answer"], row["evaluation"])
+        if record["question"] and _save_archive_record(record):
+            updated += 1
+    return updated
 
 
 # ── Answers cache ─────────────────────────────────────────────────────────────
@@ -144,18 +152,12 @@ def load_answers(user_id: Optional[str]) -> dict:
     client = get_client() if user_id else None
     if client is not None:
         try:
-            res = (
-                client.table("user_answers")
-                .select("topic, q_index, answer, evaluation")
-                .eq("user_id", user_id)
-                .execute()
-            )
             return {
                 _cache_key(r["topic"], r["q_index"]): {
                     "answer": r.get("answer") or "",
                     "evaluation": r.get("evaluation"),
                 }
-                for r in (res.data or [])
+                for r in _remote_answer_rows(client, user_id)
             }
         except Exception:
             pass  # fall back to local
