@@ -1,10 +1,8 @@
 import json
 import unittest
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
-from zipfile import ZipFile
 
 from streamlit.testing.v1 import AppTest
 
@@ -12,7 +10,7 @@ from services import user_store
 
 
 class AnswerArchiveTest(unittest.TestCase):
-    def test_remote_evaluation_can_be_exported_when_local_archive_fails(self):
+    def test_remote_evaluations_sync_to_the_same_local_file(self):
         app_path = Path(__file__).resolve().parents[1] / "app.py"
         user_id = "answer-test-user"
         feedback = {"score": 8, "verdict": "Добре"}
@@ -42,9 +40,16 @@ class AnswerArchiveTest(unittest.TestCase):
             self._submit(app)
             self.assertFalse(app.error)
             self.assertTrue(app.warning)
-            self.assertTrue(app.get("download_button"))
+            self.assertFalse(app.get("download_button"))
 
             saved_row = answers.upsert.call_args.args[0]
+            query.return_value.execute.return_value.data = [saved_row]
+            directory = Path(temp_dir) / "answers"
+            path = directory / "Python" / user_id / "Python-інтерпретована-чи-компільована-мова-1.json"
+            self.assertFalse(path.exists())
+            self.assertEqual(user_store.sync_answer_archive(client, user_id, {}), 1)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["answer"], "Оцінена відповідь")
+
             app.text_area[0].set_value("Відредагована чернетка")
             next(button for button in app.button if button.label == "Наступне").click().run()
             answers.upsert.assert_called_once()
@@ -71,15 +76,14 @@ class AnswerArchiveTest(unittest.TestCase):
                 updated_row,
                 {"topic": "Python", "q_index": 1, "answer": "Чернетка", "evaluation": None},
             ]
-            exported = user_store.export_answers(user_id, user_store.load_answers(user_id), {})
+            self.assertEqual(user_store.sync_answer_archive(client, user_id, {}), 1)
+            self.assertEqual(user_store.sync_answer_archive(client, user_id, {}), 0)
             query.assert_called_with("user_id", user_id)
-            with ZipFile(BytesIO(exported)) as archive:
-                path = f"answers/Python/{user_id}/Python-інтерпретована-чи-компільована-мова-1.json"
-                self.assertEqual(archive.namelist(), [path])
-                record = json.loads(archive.read(path))
-                self.assertEqual(record["answer"], "Відредагована чернетка")
-                self.assertEqual(record["evaluation"], updated_feedback)
-                self.assertEqual(record["question"], question)
+            self.assertEqual(list(directory.rglob("*.json")), [path])
+            record = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(record["answer"], "Відредагована чернетка")
+            self.assertEqual(record["evaluation"], updated_feedback)
+            self.assertEqual(record["question"], question)
 
     def test_archive_contains_the_latest_successful_evaluation_for_the_question(self):
         app_path = Path(__file__).resolve().parents[1] / "app.py"
