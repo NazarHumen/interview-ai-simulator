@@ -38,8 +38,6 @@ data/revoked_tokens.json
 data/.session_secret
 data/
 
-# Submitted answer archive
-/answers/
 
 # Streamlit secrets (contain Supabase keys)
 .streamlit/secrets.toml
